@@ -46,12 +46,12 @@ The face detection model provides four coordinates:
 box = (x1, y1, x2, y2)
 ```
 
-| Coordinate | Meaning |
-|---|---|
-| `x1` | Left boundary |
-| `y1` | Top boundary |
-| `x2` | Right boundary |
-| `y2` | Bottom boundary |
+| Coordinate | Meaning         |
+| ---------- | --------------- |
+| `x1`       | Left boundary   |
+| `y1`       | Top boundary    |
+| `x2`       | Right boundary  |
+| `y2`       | Bottom boundary |
 
 Think of these coordinates as the four boundaries of a rectangle surrounding the detected face.
 

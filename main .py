@@ -143,6 +143,7 @@ def draw_box(img, box, text, color):
     cv2.rectangle(img, (x1, y1), (x2, y2), color, 2)
     # testw test h gets returned value but 1 other value is also returned by function that we dont want so In Python, _ is commonly used when we don't need a returned value
     (text_w, text_h), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
+    # these 3 lins put text by using cv2
     top = max(0, y1 - text_h - 12)
     cv2.rectangle(img, (x1, top), (x1 + text_w + 10, y1), color, -1)   # filled label bar
     cv2.putText(img, text, (x1 + 5, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
@@ -158,17 +159,33 @@ class LabelSmoother:
     """
 
     def __init__(self, window):
-        self.window = window        # how many past frames to remember
+        self.window = window        # how many past frames to remember means window 
         self.slots = []             # one history (deque) per face slot
+
+
+        # things to learn before going to next step
+        # A deque is like a list that can automatically remove old items when it reaches its maximum capacity.
 
     def update(self, labels):
         """Take the labels for this frame and return the smoothed labels."""
+        # len labels gigs lenght of slots like histories of people who are in the frame
+        # if person leave the frame then this will delete ghis history
+        # e,g we have 3 people history but labels only 2 are comng sd so it will wkeep 2 and del all others/
         del self.slots[len(labels):]            # forget slots for faces that left
         smoothed = []
         for i, label in enumerate(labels):
+            # Keep creating notebooks until the notebook for the current face exists
             while len(self.slots) <= i:         # create a new slot if a face appeared
+                # deque as a special list that remembers only a fixed number of items.
+                # Creates an empty history that can hold 3 predictions. if self,windoe = 3
                 self.slots.append(deque(maxlen=self.window))
             self.slots[i].append(label)
+            # countet counts how many times each name appears:
+#             e,g{
+#     "Talha": 3,
+#     "Unknown": 1
+# }
+# most_commont(1) will get best most ouucringname in form like ('ali',3) we will use [0][0]to get only name 
             most_common = Counter(self.slots[i]).most_common(1)[0][0]
             smoothed.append(most_common)
         return smoothed
