@@ -148,7 +148,7 @@ def draw_box(img, box, text, color):
     cv2.rectangle(img, (x1, top), (x1 + text_w + 10, y1), color, -1)   # filled label bar
     cv2.putText(img, text, (x1 + 5, y1 - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (20, 20, 20), 2)
 
-
+# label smother has weaknesses i will fix it in future 
 class LabelSmoother:
     """
     Stops names from flickering.
@@ -166,15 +166,50 @@ class LabelSmoother:
         # things to learn before going to next step
         # A deque is like a list that can automatically remove old items when it reaches its maximum capacity.
 
+
+
+# update(self, labels)
+# Input: labels = list of names for the faces in this frame
+#        (e.g. "Talha", "Unknown", or [] when no face is visible)
+#
+# 1. del self.slots[len(labels):]
+#    Remove history slots for faces that left the frame.
+#
+# 2. for i, label in enumerate(labels):
+#    Go through each face. i = face position, label = its predicted name.
+#
+# 3. while len(self.slots) <= i:
+#    If there's no slot for this face yet, append a new deque(maxlen=window).
+#    The loop stops once slot i exists.
+#
+# 4. self.slots[i].append(label)
+#    Add this frame's label to that face's history.
+#
+# 5. Counter(self.slots[i]).most_common(1)[0][0]
+#    Pick the most frequent name in the history (majority vote).
+#    Append it to smoothed.
+#
+# Return smoothed: one stable name per face.
+#
+# Note: slots are tied to position, not identity. If two people swap
+# places, their histories mix until the window catches up.
+
+
     def update(self, labels):
         """Take the labels for this frame and return the smoothed labels."""
         # len labels gigs lenght of slots like histories of people who are in the frame
         # if person leave the frame then this will delete ghis history
         # e,g we have 3 people history but labels only 2 are comng sd so it will wkeep 2 and del all others/
+
+        # slots have multiole people like
+        # slot[0] = deque(["ali","ali","unknown"])
+        # slot[1] = deque(["talha","ali","talha"])
         del self.slots[len(labels):]            # forget slots for faces that left
         smoothed = []
         for i, label in enumerate(labels):
             # Keep creating notebooks until the notebook for the current face exists
+            # Keep making new notebooks until we have one for this face." It usually runs 0 or 1 times per face.
+            # while len(self.slots) <= i checks whether notebook i exists yet. If not, it creates a new one.
             while len(self.slots) <= i:         # create a new slot if a face appeared
                 # deque as a special list that remembers only a fixed number of items.
                 # Creates an empty history that can hold 3 predictions. if self,windoe = 3
@@ -190,6 +225,13 @@ class LabelSmoother:
             smoothed.append(most_common)
         return smoothed
 
+#     Converts the frame from BGR to RGB, since MTCNN expects RGB.
+# Detects face boxes and confidence scores.
+# Skips faces that are low-confidence, too small, or empty after cropping.
+# Makes a fingerprint for each remaining face and looks up its name in the database.
+# Collects each face's box, fingerprint, name, and distance into a dictionary.
+# Sorts the results by x position so the leftmost face comes first.
+
 
 def find_faces(frame):
     """
@@ -202,32 +244,41 @@ def find_faces(frame):
     faces = []
     if boxes is None:                                       # no faces in this frame
         return faces
-
+# pair each box with its confidence score
     for box, prob in zip(boxes, probs):
         if prob is None or prob < config.FACE_MIN_CONFIDENCE:
             continue                                        # detector not confident enough
 
         x1, y1, x2, y2 = box
+        # min is a built-in Python function that returns the smallest value among the items you give it.
         if min(x2 - x1, y2 - y1) < config.MIN_FACE_SIZE:
             continue                                        # too small to recognize reliably
 
-        crop = crop_face(frame, box)
-        if crop.size == 0:
-            continue
+        crop = crop_face(frame, box)# cut the face out of the frame
+        if crop.size == 0: # nothing was cut out
+            continue # skip this face
 
         fingerprint = make_fingerprint(crop)
         name, dist = db.identify(fingerprint)
         faces.append({"box": box, "fingerprint": fingerprint, "name": name, "dist": dist})
 
+# Before:  [face at x=300,  face at x=50,  face at x=150]
+# After:   [face at x=50,   face at x=150, face at x=300]
     faces.sort(key=lambda f: f["box"][0])                   # left to right by x position
     return faces
 
 
 def draw_objects(frame):
     """Run YOLO and draw its boxes. Person boxes are skipped unless turned on in config."""
+    # verbose=False stops YOLO from printing a log line for every frame.The model returns a list of results, one per image. You sent one frame, so [0] grabs that single result.
     results = object_detector(frame, conf=config.YOLO_CONFIDENCE, verbose=False)[0]
+    # Loops over every detected object. results.boxes.xyxy holds the box corners,
+    #  and results.boxes.cls holds each object's class number.
+    #  zip pairs them up so each loop pass gets one box and its class.
     for box, cls in zip(results.boxes.xyxy.cpu().numpy(), results.boxes.cls.cpu().numpy()):
         class_id = int(cls)
+        # class 0 is "person." If this object is a person and the config says not to show people, 
+        # skip it and move to the next object.
         if class_id == 0 and not config.SHOW_PEOPLE_FROM_YOLO:
             continue                                        # class 0 is "person" in COCO
         draw_box(frame, box, object_detector.names[class_id], COLOR_OBJECT)
