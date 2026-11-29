@@ -28,34 +28,35 @@ from ultralytics import YOLO
 
 from face_db import FaceDatabase
 from types import SimpleNamespace
+import config
 # -----------------------------------------import end s---------------------------------------------
 # ----------------------------------------- configs / settings-----------------------------------------------
-config = SimpleNamespace(
-    # Camera
-    CAMERA_INDEX=0,
-    FRAME_WIDTH=1280,
-    FRAME_HEIGHT=720,
+# config = SimpleNamespace(
+#     # Camera
+#     CAMERA_INDEX=0,
+#     FRAME_WIDTH=1280,
+#     FRAME_HEIGHT=720,
 
-    # Face detection
-    FACE_MIN_CONFIDENCE=0.90,
-    MIN_FACE_SIZE=60,
+#     # Face detection
+#     FACE_MIN_CONFIDENCE=0.90,
+#     MIN_FACE_SIZE=60,
 
-    # Face recognition
-    RECOGNITION_MODEL="vggface2",
-    MATCH_THRESHOLD=0.9,
-    VOTE_WINDOW=7,
-    SHOW_DISTANCE=True,
-    MIN_SNAPSHOTS=3,
+#     # Face recognition
+#     RECOGNITION_MODEL="vggface2",
+#     MATCH_THRESHOLD=0.9,
+#     VOTE_WINDOW=7,
+#     SHOW_DISTANCE=True,
+#     MIN_SNAPSHOTS=3,
 
-    # Object detection
-    YOLO_MODEL_PATH="yolo26n.pt",
-    YOLO_CONFIDENCE=0.50,
-    SHOW_PEOPLE_FROM_YOLO=False,
+#     # Object detection
+#     YOLO_MODEL_PATH="yolo26n.pt",
+#     YOLO_CONFIDENCE=0.50,
+#     SHOW_PEOPLE_FROM_YOLO=False,
 
-    # Storage
-    DB_DIR="faces",
-    DB_FILE="faces/database.json",
-)
+#     # Storage
+#     DB_DIR="faces",
+#     DB_FILE="faces/database.json",
+# )
 
 # ----------------------------------------- configs / settings end -----------------------------------------------
 # -------------------------------------------initialization ---------------------------------------------------
@@ -288,6 +289,9 @@ def draw_objects(frame):
 # 3. Main loop
 # ==============================================================
 
+yolo_on = False
+faces_on = True
+
 def main():
     cap = cv2.VideoCapture(config.CAMERA_INDEX)
     if not cap.isOpened():
@@ -318,7 +322,6 @@ def main():
         # Step B: faces, then smooth the names over recent frames
         faces = find_faces(frame)
         labels = smoother.update([face["name"] for face in faces])
-
         # Step C: draw each face with its (smoothed) name
         for face, label in zip(faces, labels):
             if label == "Unknown":
@@ -326,9 +329,11 @@ def main():
             else:
                 text, color = label, COLOR_KNOWN
 
+# If distance display is turned on in the config, this adds a number like 0.42 after the name. :.2f means "two decimal places." 
+# It's useful for tuning: if real matches show 0.55 and strangers show 0.45, you know your threshold is wrong.
             if config.SHOW_DISTANCE and face["dist"] is not None:
                 text += f"  {face['dist']:.2f}"          # distance helps when tuning
-
+# Draws the rectangle around the face and writes the text above it.
             draw_box(frame, face["box"], text, color)
 
         # Step D: measure speed, then draw the status text
@@ -352,11 +357,17 @@ def main():
 
         elif key == ord("c"):
             # Only take a snapshot when exactly one face is visible, so we don't mix people up
-            if len(faces) != 1:
-                print("Snapshot skipped: show exactly one face")
+            
+            if faces_on == True:
+        
+                if len(faces) != 1:
+                    print("Snapshot skipped: show exactly one face")
+                else:
+                    pending.append(faces[0]["fingerprint"])
+                    print(f"Snapshot {len(pending)} saved")
+
             else:
-                pending.append(faces[0]["fingerprint"])
-                print(f"Snapshot {len(pending)} saved")
+                print("Face detection is off. Press f to turn it on.")
 
         elif key == ord("n"):
             if len(pending) < config.MIN_SNAPSHOTS:
@@ -364,10 +375,25 @@ def main():
             else:
                 # input() pauses the window until you type in the terminal. That is normal.
                 name = input("Name for this person: ").strip()
-                if name:
-                    db.add_person(name, pending)
-                    print(f"Saved {name} with {len(pending)} snapshots")
-                    pending.clear()
+
+                if name :
+                    # names(). This method is just return list(self.people.keys()).
+                    #  It takes the keys from that dictionary and turns them into a list.
+                    if name in db.names():
+                        print(f"Warning: '{name}' already exists and will be over written if you prees 1 and will not overwritten if you press 2")
+                        choice = int(input("Press 1 to overwrite or 2 to cancel:"))
+                        if choice == 1 :
+                             
+                             db.add_person(name, pending)
+                             print(f"Saved {name} with {len(pending)} snapshots")
+                             pending.clear()
+                        else:
+                            print("Operation cancelled")
+
+                # if name:
+                #     db.add_person(name, pending)
+                #     print(f"Saved {name} with {len(pending)} snapshots")
+                #     pending.clear()
 
         elif key == ord("d"):
             print("Known people:", db.names() or "none")
@@ -376,6 +402,15 @@ def main():
                 print(f"Deleted {name}")
             elif name:
                 print(f"No one named '{name}' in the database")
+
+
+        elif key == ord("y"):
+            yolo_on = not yolo_on
+            pass
+
+        elif key == ord("f"):
+            faces_on = not faces_on
+            pass
 
     # Step F: clean up
     cap.release()

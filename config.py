@@ -21,10 +21,9 @@ FRAME_HEIGHT = 720
 # model need to be sure obout person at least 90 persent before giving prediction 
 FACE_MIN_CONFIDENCE = 0.90  # ignore faces the detector is less than 90% sure about
 MIN_FACE_SIZE = 60          # ignore faces smaller than 60 pixels (too blurry to recognize)
-
+VOTE_WINDOW=7
 # ---------------- Face recognition (InceptionResnetV1: "who is it?") ----------------
-RECOGNITION_MODEL = "vggface2"  # pretrained weights that come with facenet_pytorch
-
+RECOGNITION_MODEL = "vggface2"  # pretrained weights that come with facenet_pytorch  
 # How different two fingerprints can be and still count as the same person.
 #   Smaller = stricter  -> fewer wrong names, but more "Unknown"
 #   Bigger  = looser    -> more names found, but higher risk of mixing people up
